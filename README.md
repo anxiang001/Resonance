@@ -1,6 +1,8 @@
 # RESONANCE 共鸣 · 0.0.1
 
-Android 本地音乐播放器，包名 `app.resonance`，versionCode 1。支持系统下限为 Android 10，编译和目标 SDK 均为 36。当前是可安装测试版，未签发生产版本。
+**[下载共鸣 0.0.1 测试版 APK](https://github.com/anxiang001/Resonance/releases/download/v0.0.1-qa/Resonance-0.0.1-qa.apk)** · Android 10 及以上 · [版本说明与 SHA-256](https://github.com/anxiang001/Resonance/releases/tag/v0.0.1-qa)
+
+Android 本地音乐播放器，包名 `app.resonance`，versionCode 1。编译和目标 SDK 均为 36。此测试版使用系统解码器和调试签名。将来更换为正式签名版本前，请先在设置中导出加密备份并保存口令。
 
 | 音乐库 | 歌词 | 正在播放 |
 | --- | --- | --- |
@@ -10,7 +12,7 @@ Android 本地音乐播放器，包名 `app.resonance`，versionCode 1。支持�
 
 ## 使用
 
-1. 根据下方构建说明生成 Debug APK，安装到 Android 10 或更新版本的设备上。默认使用平台解码器，开发测试可按需启用 FFmpeg 扩展。
+1. 下载并安装上方的测试版 APK。自行构建时可按下方说明启用可选的 FFmpeg 扩展。
 2. 打开音乐库并扫描设备音乐，或单独授权音乐文件夹。选择文件夹可同时查找同名歌词。Android 系统媒体库扫描仅检索标记为音乐的条目。
 3. 点歌曲播放，点封面查看大图，点音质标签查看源音轨和 AudioTrack 配置。点歌词，在左下角导入或修改本地歌词。歌曲菜单可加入歌单、编辑信息、手动查询元数据。
 4. 打开设置中的均衡器，可调 GEQ、PEQ、前级、平衡、声场宽度和软限幅。导入配置时建议暂停播放并先降低系统音量。
