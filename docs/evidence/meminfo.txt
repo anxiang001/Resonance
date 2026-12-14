@@ -1,0 +1,72 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 3074476 Realtime: 3074476
+
+** MEMINFO in pid 4355 [app.resonance] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    38430    38368        0        0    42144    59112    50831     3908
+  Dalvik Heap    10111     9956        0        0    17720    18688     9344     9344
+ Dalvik Other    13158     6432        0        0    20508                           
+        Stack     2304     2304        0        0     2308                           
+       Ashmem      980       76        0        0     2532                           
+    Other dev       19        0       16        0      360                           
+     .so mmap     4204      328      132        0    50136                           
+    .jar mmap     3319        0      128        0    48808                           
+    .apk mmap    66835      156    66528        0    68092                           
+    .ttf mmap      136        0        0        0      632                           
+    .dex mmap       12        0        0        0      844                           
+    .oat mmap       38        0        0        0     1876                           
+    .art mmap     9355     8896        0        0    32052                           
+   Other mmap     5460        4     1016        0    11452                           
+      Unknown      664      656        0        0     1564                           
+        TOTAL   155025    67176    67820        0   301028    77800    60175    13252
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    18852                          49772
+         Native Heap:    38368                          42144
+                Code:    67472                         184024
+               Stack:     2304                           2308
+            Graphics:        0                              0
+       Private Other:     8000
+              System:    20029
+             Unknown:                                   22780
+ 
+           TOTAL PSS:   155025            TOTAL RSS:   301028      TOTAL SWAP (KB):        0
+ 
+ Objects
+               Views:        9         ViewRootImpl:        1
+         AppContexts:        6           Activities:        1
+              Assets:       11        AssetManagers:        0
+       Local Binders:       39        Proxy Binders:       79
+       Parcel memory:       12         Parcel count:       50
+    Death Recipients:        2             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):     1036                             97
+ Other (nonmalloced):      138                             96
+   Bitmap (malloced):       44                            611
+Bitmap (nonmalloced):        7                           1423
+ 
+ SQL
+         MEMORY_USED:      623
+  PAGECACHE_OVERFLOW:      172          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104            123    10    53    11  /data/user/0/app.resonance/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             56     7    24     6  /data/user/0/app.resonance/no_backup/androidx.work.workdb (1)
+         4       88            105    68   102    13  /data/user/0/app.resonance/databases/library.db
+         4        8                    0     0     0    (attached) temp
+         4       88             37    13    38     2  /data/user/0/app.resonance/databases/library.db (2)
+         4       88            123    51    33     9  /data/user/0/app.resonance/databases/library.db (1)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             17            81            98  /data/user/0/app.resonance/no_backup/androidx.work.workdb
+            103           147           250  /data/user/0/app.resonance/databases/library.db

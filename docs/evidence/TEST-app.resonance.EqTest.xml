@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.resonance.EqTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:53:16.288Z" hostname="local" time="0.117">
+  <properties/>
+  <testcase name="apo" classname="app.resonance.EqTest" time="0.106"/>
+  <testcase name="graphic" classname="app.resonance.EqTest" time="0.011"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,3 @@
+-keep class app.resonance.Dsp { *; }
+-keep class app.resonance.UpdateWorker { *; }
+-keep class androidx.media3.decoder.ffmpeg.** { *; }

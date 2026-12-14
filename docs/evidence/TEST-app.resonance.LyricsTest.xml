@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.resonance.LyricsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:53:16.408Z" hostname="local" time="0.026">
+  <properties/>
+  <testcase name="subtitles" classname="app.resonance.LyricsTest" time="0.012"/>
+  <testcase name="display" classname="app.resonance.LyricsTest" time="0.011"/>
+  <testcase name="enhanced" classname="app.resonance.LyricsTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

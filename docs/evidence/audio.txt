@@ -1,0 +1,10 @@
+12-14 13:53:23.876  4943  4943 I ResonanceQA: Petal audio/raw decoder=ffmpegLavc60.3.100-flac ms=754 pcmFrames=53248 error=null
+12-14 13:53:24.807  4943  4943 I ResonanceQA: Daybreak audio/mp4a-latm decoder=c2.android.aac.decoder ms=612 pcmFrames=47104 error=null
+12-14 13:53:25.727  4943  4943 I ResonanceQA: Still Waters audio/mpeg decoder=c2.android.mp3.decoder ms=609 pcmFrames=46991 error=null
+12-14 13:53:26.567  4943  4943 I ResonanceQA: Beyond the Silence audio/raw decoder=c2.android.flac.decoder ms=627 pcmFrames=47104 error=null
+12-14 13:53:27.444  4943  4943 I ResonanceQA: Signal ogg audio/vorbis decoder=c2.android.vorbis.decoder ms=608 pcmFrames=50752 error=null
+12-14 13:53:28.320  4943  4943 I ResonanceQA: Signal opus audio/opus decoder=c2.android.opus.decoder ms=600 pcmFrames=50568 error=null
+12-14 13:53:29.167  4943  4943 I ResonanceQA: Signal audio/mp4a-latm decoder=c2.android.aac.decoder ms=621 pcmFrames=51200 error=null
+12-14 13:53:29.970  4943  4943 I ResonanceQA: Signal audio/raw decoder=PCM ms=674 pcmFrames=57600 error=null
+12-14 13:53:30.046  4943  4960 I ResonanceQA: EQ 1kHz gain=5.999931698091761 dB, limited peak=32700
+12-14 13:53:31.024  4943  4960 I ResonanceQA: 10000 rows 930 ms; page+search+groups 42 ms

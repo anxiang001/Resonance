@@ -1,0 +1,10 @@
+
+app.resonance.AudioTest:...
+app.resonance.MigrationTest:.
+app.resonance.TrustTest:..
+
+Time: 13.439
+
+OK (6 tests)
+
+

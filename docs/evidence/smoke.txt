@@ -1,0 +1,15 @@
+Starting: Intent { cmp=app.resonance/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.resonance/.MainActivity
+TotalTime: 3240
+WaitTime: 3243
+Complete
+Drag       state=PlaybackState {state=PLAYING(3), position=132337, buffered position=148096, speed=1.0, updated=3951048, actions=7340027, custom actions=[], active item id=3, error=null}
+Rewind       state=PlaybackState {state=PLAYING(3), position=123111, buffered position=145914, speed=1.0, updated=3952167, actions=7340027, custom actions=[], active item id=3, error=null}
+Forward       state=PlaybackState {state=PLAYING(3), position=133863, buffered position=185225, speed=1.0, updated=3953134, actions=7340027, custom actions=[], active item id=3, error=null}
+/data/local/tmp/resonance-frame.png: 1 file pulled, 0 skipped. 25.3 MB/s (354211 bytes in 0.013s)
+/data/local/tmp/resonance-frame.png: 1 file pulled, 0 skipped. 36.3 MB/s (1032266 bytes in 0.027s)
+Lyric       state=PlaybackState {state=PLAYING(3), position=60000, buffered position=97848, speed=1.0, updated=3960686, actions=7340027, custom actions=[], active item id=3, error=null}
+/data/local/tmp/resonance-frame.png: 1 file pulled, 0 skipped. 41.0 MB/s (509702 bytes in 0.012s)
+Pause       state=PlaybackState {state=PAUSED(2), position=140813, buffered position=196138, speed=0.0, updated=3966491, actions=7340029, custom actions=[], active item id=3, error=null}

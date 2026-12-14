@@ -1,0 +1,7 @@
+Seek       state=PlaybackState {state=PLAYING(3), position=131350, buffered position=152787, speed=1.0, updated=3062501, actions=7340027, custom actions=[], active item id=3, error=null}
+Lyric tap       state=PlaybackState {state=PLAYING(3), position=60000, buffered position=110921, speed=1.0, updated=3069319, actions=7340027, custom actions=[], active item id=3, error=null}
+Pause       state=PlaybackState {state=PAUSED(2), position=129523, buffered position=199227, speed=0.0, updated=3074843, actions=7340029, custom actions=[], active item id=3, error=null}
+Background resume       state=PlaybackState {state=PLAYING(3), position=129531, buffered position=199227, speed=1.0, updated=3146779, actions=7340027, custom actions=[], active item id=3, error=null}
+Next       state=PlaybackState {state=PLAYING(3), position=0, buffered position=14988, speed=1.0, updated=3147951, actions=7340027, custom actions=[], active item id=4, error=null}
+Previous       state=PlaybackState {state=PLAYING(3), position=0, buffered position=59396, speed=1.0, updated=3148838, actions=7340027, custom actions=[], active item id=3, error=null}
+Pause       state=PlaybackState {state=PAUSED(2), position=690, buffered position=66548, speed=0.0, updated=3149689, actions=7340029, custom actions=[], active item id=3, error=null}

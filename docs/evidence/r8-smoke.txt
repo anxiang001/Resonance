@@ -1,0 +1,10 @@
+Starting: Intent { cmp=app.resonance/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.resonance/.MainActivity
+TotalTime: 1203
+WaitTime: 1207
+Complete
+
+      state=PlaybackState {state=PLAYING(3), position=22843, buffered position=91440, speed=1.0, updated=3868344, actions=7340027, custom actions=[], active item id=3, error=null}
+

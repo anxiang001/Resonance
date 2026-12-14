@@ -1,0 +1,7 @@
+Starting: Intent { cmp=app.resonance/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.resonance/.MainActivity
+TotalTime: 3022
+WaitTime: 3024
+Complete
