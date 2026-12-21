@@ -85,6 +85,11 @@ import kotlin.math.*
         }
     }
 }
+private val PlayMode.icon get()=when(this){
+    PlayMode.RANDOM->Icons.Rounded.Shuffle
+    PlayMode.SINGLE->Icons.Rounded.RepeatOne
+    PlayMode.LOOP->Icons.Rounded.Repeat
+}
 @Composable fun Controls(t:Transport, immersion:Boolean=false,accent:Color=lime) {
     val fg=if(immersion) cream else ink
     val small=if(immersion) frost else mint
@@ -93,14 +98,14 @@ import kotlin.math.*
     val tiny=LocalConfiguration.current.screenWidthDp<360 || LocalConfiguration.current.screenHeightDp<450
     val prevShape=if(immersion) CircleShape else Stone
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-        if(immersion) Key(Icons.Rounded.Shuffle,"随机",if(t.shuffle) accent else frost,if(t.shuffle) olive else cream) { t.action(Action.SHUFFLE) }
+        if(immersion) Key(t.playMode.icon,"切换播放模式，当前"+t.playMode.title,frost,cream){ t.action(Action.MODE) }
         Key(Icons.Rounded.SkipPrevious,"上一首",container,prevFg,if(tiny)48 else 54,27,prevShape,if(immersion) 0f else 17f) { t.action(Action.PREV) }
         if(!immersion) Key(Icons.Rounded.Replay10,"后退 10 秒",small,fg,48) { t.action(Action.REWIND) }
         Key(if(t.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,if(t.playing) "暂停" else "播放",
             if(immersion) accent else sage,if(immersion) olive else colors.onSecondary,if(tiny)64 else 76,36,Stone,if(t.playing) 0f else 18f) { t.action(Action.PLAY) }
         if(!immersion) Key(Icons.Rounded.Forward10,"前进 10 秒",small,fg,48) { t.action(Action.FORWARD) }
         Key(Icons.Rounded.SkipNext,"下一首",container,prevFg,if(tiny)48 else 54,27,prevShape,if(immersion) 0f else -100f) { t.action(Action.NEXT) }
-        if(immersion) Key(if(t.repeat==1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,"循环",if(t.repeat!=0) accent else frost,if(t.repeat!=0) olive else cream) { t.action(Action.REPEAT) }
+        if(immersion) Key(Icons.Rounded.GraphicEq,"均衡器",frost,cream){ t.action(Action.EQ) }
     }
 }
 @Composable fun PlayerActions(t:Transport) {
@@ -108,12 +113,11 @@ import kotlin.math.*
         val compact=maxWidth<304.dp || LocalDensity.current.fontScale>1.18f
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             listOf(
-                Triple(Action.SHUFFLE,Icons.Rounded.Shuffle,tr("随机","Shuffle")),
+                Triple(Action.MODE,t.playMode.icon,tr(t.playMode.title,t.playMode.english)),
                 Triple(Action.LYRICS,Icons.AutoMirrored.Rounded.QueueMusic,tr("歌词","Lyrics")),
-                Triple(Action.REPEAT,if(t.repeat==1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    if(t.repeat==1) tr("单曲","One") else tr("循环","Repeat"))
+                Triple(Action.EQ,Icons.Rounded.GraphicEq,tr("均衡器","EQ"))
             ).forEach { (a,icon,label)->
-                val on=when(a){Action.SHUFFLE->t.shuffle;Action.REPEAT->t.repeat!=0;else->true}
+                val on=a==Action.LYRICS
                 if(compact) Box(Modifier.weight(1f).height(48.dp).clip(pill).background(if(on)mint else plate)
                     .semantics {selected=on}.clickable { t.action(a) },contentAlignment=Alignment.Center) {
                     Icon(icon,label,tint=if(on) colors.primary else ink)
@@ -144,8 +148,8 @@ import kotlin.math.*
             verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).clickable {t.action(Action.INFO)}) {
-                    Label(s.title,20,FontWeight.Bold)
-                    Label(s.artist+"  ·  "+s.quality,13,color=quiet)
+                    PlayerLine(30.sp){Label(s.title,20,FontWeight.Bold)}
+                    PlayerLine(20.sp){Label(s.artist+"  ·  "+s.quality,13,color=quiet)}
                 }
                 Key(if(t.favorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,"收藏"){t.action(Action.FAVORITE)}
                 Key(Icons.Rounded.MoreVert,"更多"){t.action(Action.MORE)}
@@ -154,6 +158,12 @@ import kotlin.math.*
         }
     }
 }
+// Fallback fonts (notably CJK and Latin) have different line metrics. Reserve
+// the same scaled line box so changing metadata never repositions the controls.
+@Composable private fun PlayerLine(height:TextUnit,content:@Composable ()->Unit) {
+    Box(Modifier.height(with(LocalDensity.current){height.toDp()}),contentAlignment=Alignment.Center) { content() }
+}
+
 @Composable fun NowPlaying(t:Transport) {
     val s=t.song
     BoxWithConstraints(Modifier.fillMaxSize().stoneWash(mint.copy(.58f),true).safeDrawingPadding(),contentAlignment=Alignment.TopCenter) {
@@ -177,8 +187,13 @@ import kotlin.math.*
             }
             Gap(6)
             Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                Label(s.title,27,FontWeight.Bold,lines=2,center=true)
-                Gap(3);Label(s.artist,17,color=quiet)
+                PlayerLine(40.sp) {
+                    Text(s.title,Modifier.basicMarquee(iterations=Int.MAX_VALUE),color=ink,
+                        fontSize=27.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold,letterSpacing=(-.62).sp,
+                        textAlign=TextAlign.Center,maxLines=1,softWrap=false)
+                }
+                Gap(3)
+                PlayerLine(26.sp){Label(s.artist,17,color=quiet)}
                 Box(Modifier.heightIn(min=48.dp).clip(pill).clickable { t.action(Action.INFO) },contentAlignment=Alignment.Center) {
                     Row(Modifier.background(mint,pill).padding(horizontal=13.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
                         Icon(if(s.lossless) Icons.Rounded.Hd else Icons.Rounded.GraphicEq,null,Modifier.size(16.dp),colors.primary)

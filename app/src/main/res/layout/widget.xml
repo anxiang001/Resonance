@@ -1,4 +1,6 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+<!-- The launcher inflates RemoteViews with framework ImageButtons, without an AppCompat inflater. -->
+<LinearLayout xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseAppTint"
+    xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
     android:layout_height="match_parent" android:orientation="horizontal" android:background="@drawable/widget_surface"
     android:gravity="center_vertical" android:paddingHorizontal="10dp">
     <ImageView android:id="@+id/art" android:layout_width="42dp" android:layout_height="42dp" android:scaleType="centerCrop" android:src="@drawable/mark" android:contentDescription="打开音乐库"/>

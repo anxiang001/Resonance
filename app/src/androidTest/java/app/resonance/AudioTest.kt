@@ -58,6 +58,21 @@ class AudioTest {
             assertTrue(dao.stats("99").first()!!.favorite)
         } finally {db.close()}
     }
+    @Test fun embeddedTimelineBeforePlayback()=runBlocking {
+        val dir=java.io.File(context.cacheDir,"verified").apply{mkdirs()}
+        val audio=java.io.File.createTempFile("timed-", ".flac",dir)
+        try {
+            runner.context.assets.open("timed.flac").use{input->audio.outputStream().use{input.copyTo(it)}}
+            val uri=androidx.core.content.FileProvider.getUriForFile(context,"app.resonance.files",audio).toString()
+            val song=Song(uri,"Fixture","Test",6000,modified=audio.lastModified(),bytes=audio.length())
+            val timed=context.embeddedLyrics(song)
+            val lines=context.lyricLines(uri,"One\nTwo\nThree",timed)
+            assertEquals(listOf(0L,2000L,4000L),lines.map{it.time})
+            assertEquals("Two",lines[activeIndex(lines,2500)].text)
+            assertEquals(timed,context.embeddedLyrics(song))
+        } finally { audio.delete() }
+        Unit
+    }
     @Test fun fixturePlayback() {
         val songs=runBlocking {
             Scanner.scan(context,Scanner.MEDIA,0,"") {}

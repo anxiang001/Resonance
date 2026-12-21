@@ -35,14 +35,14 @@ import kotlin.math.*
     val big by animateFloatAsState(compact,tween(210))
     Row(Modifier.fillMaxWidth().padding(start=20.dp,end=8.dp,top=(32-29*big).dp,bottom=(10-7*big).dp),
         verticalAlignment=Alignment.CenterVertically) {
-        Label(when(tab){0->tr("首页","Home");1->tr("音乐库","Library");2->tr("搜索","Search");else->tr("设置","Settings")},
+        Label(when(tab){1->tr("音乐库","Library");2->tr("搜索","Search");else->tr("设置","Settings")},
             (36-12*big).roundToInt(),FontWeight.Bold,modifier=Modifier.weight(1f))
         if(tab!=2) Key(Icons.Rounded.Search,"搜索",glyph=25,tap=search)
         Key(Icons.Rounded.MoreVert,"管理音乐库",tap=options)
     }
     if(tab==1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=18.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        val list=if(cn) listOf("全部","歌曲","专辑","歌手","歌单","文件夹","流派") else listOf("All","Songs","Albums","Artists","Playlists","Folders","Genres")
-        list.forEachIndexed { i,name->Capsule(name,LocalFilter.current==i,strong=true){setTab(i)} }
+        val list=if(cn) listOf("全部","歌曲","文件夹","专辑","歌手","歌单","流派") else listOf("All","Songs","Folders","Albums","Artists","Playlists","Genres")
+        list.zip(listOf(0,1,5,2,3,4,6)).forEach { (name,id)->Capsule(name,LocalFilter.current==id,strong=true){setTab(id)} }
     }
 }
 val LocalFilter=compositionLocalOf { 0 }
@@ -112,43 +112,27 @@ enum class CollectionKind(val zh:String,val en:String,val icon:ImageVector) {
     NEW("从未播放","Unplayed",Icons.Rounded.FiberNew),
     REPEAT("疑似重复","Duplicates",Icons.Rounded.ContentCopy)
 }
-@Composable fun Collections(choose:(CollectionKind)->Unit) {
-    BoxWithConstraints {
-        val span=((maxWidth-56.dp)/3).coerceAtMost(164.dp)
-        LazyRow(Modifier.padding(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(CollectionKind.entries) { item->
-                val bg=when(item) {
-                    CollectionKind.OFTEN->mint.copy(.72f)
-                    CollectionKind.HEART->if(isDark) Color(0xff4b392d) else Color(0xfff4e6d7)
-                    CollectionKind.NIGHT->colors.tertiaryContainer
-                    else-> plate
-                }
-                Column(Modifier.width(span).heightIn(min=92.dp).clip(RoundedCornerShape(21.dp)).background(bg)
-                    .clickable { choose(item) }.padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                    if(item==CollectionKind.OFTEN) {
-                        val c=colors.primary
-                        Canvas(Modifier.size(25.dp)) {
-                            val h=size.width*.5f
-                            drawPath(Path().apply {
-                                moveTo(h,0f);quadraticTo(h,h,h*2,h);quadraticTo(h,h,h,2*h)
-                                quadraticTo(h,h,0f,h);quadraticTo(h,h,h,0f)
-                            },c)
-                        }
-                    } else Icon(item.icon,null,Modifier.size(25.dp),ink)
-                    Gap(6);Label(tr(item.zh,item.en),14,FontWeight.Medium,lines=3,center=true)
-                }
+@Composable fun Shortcuts(choose:(CollectionKind)->Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        listOf(CollectionKind.HISTORY,CollectionKind.HEART).forEach { item->
+            Row(Modifier.weight(1f).clip(RoundedCornerShape(21.dp))
+                .background(if(item==CollectionKind.HISTORY) mint else colors.tertiaryContainer)
+                .clickable{choose(item)}.padding(horizontal=13.dp,vertical=19.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+                Icon(item.icon,null,tint=ink);Gap(8)
+                Label(tr(item.zh,item.en),15,FontWeight.SemiBold,lines=2)
             }
         }
     }
 }
 @Composable fun Nav(tab:Int,open:(Int)->Unit) {
-    val icons=listOf(Icons.Outlined.Home,Icons.Outlined.LibraryMusic,Icons.Outlined.Search,Icons.Outlined.Settings)
-    val names=if(cn) listOf("首页","音乐库","搜索","设置") else listOf("Home","Library","Search","Settings")
+    val icons=listOf(Icons.Outlined.LibraryMusic,Icons.Outlined.Search,Icons.Outlined.Settings)
+    val names=if(cn) listOf("音乐库","搜索","设置") else listOf("Library","Search","Settings")
     Row(Modifier.fillMaxWidth().padding(top=7.dp,bottom=6.dp)) {
         icons.forEachIndexed { i,ic ->
-            val selected=tab==i
+            val selected=tab==i+1
             val width by animateDpAsState(if(selected) 64.dp else 34.dp,spring(.72f))
-            Column(Modifier.weight(1f).heightIn(min=52.dp).clip(pill).clickable(role=Role.Tab) { open(i) }
+            Column(Modifier.weight(1f).heightIn(min=52.dp).clip(pill).clickable(role=Role.Tab) { open(i+1) }
                 .semantics { this.selected=selected },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 Box(Modifier.size(width,29.dp).background(if(selected) mint else Color.Transparent,pill),contentAlignment=Alignment.Center) {
                     Icon(ic,null,Modifier.size(22.dp),if(selected) colors.primary else ink)

@@ -66,10 +66,13 @@ class MainActivity:ComponentActivity() {
 @Composable fun ApplicationScreen(vm:Studio) {
     val context=LocalContext.current
     val owner=androidx.lifecycle.compose.LocalLifecycleOwner.current
-    val id by vm.focus.collectAsStateWithLifecycle()
-    val s by remember(id){vm.dao.song(id)}.collectAsStateWithLifecycle(null)
-    val stats by remember(id){vm.dao.stats(id)}.collectAsStateWithLifecycle(null)
-    val song=s?.takeIf {it.uri==id}
+    val focusId by vm.focus.collectAsStateWithLifecycle()
+    // Keep the rendered song until Room emits the next one. A track change is not a page change.
+    val renderedSong by remember(focusId){vm.dao.song(focusId)}.collectAsStateWithLifecycle(null)
+    val song=renderedSong
+    val id=song?.uri.orEmpty()
+    val currentStats by remember(id){vm.dao.stats(id)}.collectAsStateWithLifecycle(null)
+    val stats=currentStats?.takeIf {it.uri==id}
     val t=song?.let { vm.transport(it,stats) }
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val art=song?.art.orEmpty()
@@ -80,7 +83,7 @@ class MainActivity:ComponentActivity() {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while(vm.playing) {
                 vm.position=vm.player?.currentPosition?.coerceAtLeast(0)?:0
-                delay(if(vm.screen==2) 70 else if(vm.screen==1) 160 else 800)
+                if(vm.screen==2) withFrameNanos { } else delay(if(vm.screen==1) 160 else 800)
             }
         }
     }
@@ -98,19 +101,19 @@ class MainActivity:ComponentActivity() {
     }
     BackHandler(vm.screen!=0 || vm.tab!=1 || vm.browse!=Browse() || vm.zoom){vm.back()}
     val permission=rememberLauncherForActivityResult(RequestPermission()) {
-        if(it) vm.scan(Scanner.MEDIA) else vm.message("仍可单独授权音乐文件夹")
+        vm.rescanAll();if(!it)vm.message("仅扫描已授权的文件夹")
     }
     val tree=rememberLauncherForActivityResult(OpenDocumentTree()) { uri->
         if(uri!=null) vm.run {
             context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            vm.dao.watch(Root(uri.toString(),uri.lastPathSegment.orEmpty().substringAfterLast(':')))
+            vm.dao.watch(Root(uri.toString(),androidx.documentfile.provider.DocumentFile.fromTreeUri(context,uri)?.name?:uri.lastPathSegment.orEmpty().substringAfterLast(':').substringAfterLast('/')))
             vm.scan(uri.toString())
         }
     }
-    val scan={ if(vm.allowed()) {vm.scan(Scanner.MEDIA);Unit} else permission.launch(vm.permission) }
+    val scan={ if(vm.allowed()) {vm.rescanAll();Unit} else permission.launch(vm.permission) }
     val folder={tree.launch(null)}
     ResonanceTheme(prefs[themeKey]?:1,if(color==2 && art.isBlank()) 0 else color,
-        if(color==2) tones.hue else prefs[hueKey]?:104f) {
+        if(color==2) tones.hue else prefs[hueKey]?:104f,prefs[saturationKey]?:.45f,prefs[brightnessKey]?:.55f) {
         val light=!isDark && vm.screen!=2 && !vm.zoom
         SideEffect {
             val w=(context as Activity).window
@@ -120,7 +123,7 @@ class MainActivity:ComponentActivity() {
             }
         }
         Surface(Modifier.fillMaxSize(),color=colors.background) {
-            AnimatedContent(if(t==null) 0 else vm.screen,transitionSpec={
+            AnimatedContent(vm.screen,transitionSpec={
                 if(targetState>initialState) (slideInVertically(spring(.91f,360f)){it/2}+fadeIn()) togetherWith
                     (scaleOut(targetScale=.94f)+fadeOut())
                 else (fadeIn()+scaleIn(initialScale=.94f)) togetherWith (slideOutVertically{it/2}+fadeOut())
@@ -128,13 +131,22 @@ class MainActivity:ComponentActivity() {
                 when {
                     page==1 && t!=null ->NowPlaying(t)
                     page==2 && t!=null -> {
-                        val lines by produceState(emptyList<Line>(),id,stats?.lyrics) {
-                            value=withContext(Dispatchers.Default) {
-                                val file=File(context.filesDir,cacheKey(id)+".lrc")
-                                Lyrics.parse(stats?.lyrics?:if(file.isFile) file.readText() else "")
+                        key(id) {
+                            val playingText by AudioState.embeddedText.collectAsStateWithLifecycle()
+                            val embedded=playingText?.takeIf{it.first==id}?.second
+                            val lines by produceState<List<Line>?>(null,id,stats?.lyrics,vm.lyricRevision,embedded,t.song.modified,t.song.bytes) {
+                                val saved=stats?.takeIf{it.uri==id}?.lyrics
+                                val ready=withContext(Dispatchers.IO){context.lyricLines(id,saved,embedded)}
+                                // null is still loading. Only publish an empty list after checking the audio tags.
+                                if(ready.isNotEmpty())value=ready
+                                if(ready.size<2 || ready.first().time<0){
+                                    val tags=context.embeddedLyrics(t.song)
+                                    value=if(tags.isBlank())ready else withContext(Dispatchers.IO){context.lyricLines(id,saved,tags)}
+                                }
                             }
+                            LyricView(t,lines,if(prefs[lyricsKey]!=false) tones else Tones(),stats?.offset?:0,lyricFontSize(prefs[fontKey]),
+                                LyricAlignment.from(prefs[lyricAlignKey]),{vm.set(lyricAlignKey,it.ordinal)}){vm.set(fontKey,it)}
                         }
-                        LyricView(t,lines,if(prefs[lyricsKey]!=false) tones else Tones(),stats?.offset?:0,prefs[fontKey]?:48)
                     }
                     else -> Browser(vm,t,scan,folder)
                 }

@@ -70,18 +70,31 @@ private val dark = darkColorScheme(
     tertiaryContainer=Color(0xff423645),onTertiaryContainer=Color(0xffe9dfed),
     outlineVariant=Color(0xff41473f),surfaceTint=Color.Transparent)
 
-@Composable fun ResonanceTheme(mode:Int=1, source:Int=0, hue:Float=102f, content:@Composable ()->Unit) {
+@Composable fun ResonanceTheme(mode:Int=1, source:Int=0, hue:Float=102f, saturation:Float=.45f, brightness:Float=.55f, content:@Composable ()->Unit) {
     val night = mode>=2 || (mode==0 && isSystemInDarkTheme())
     val ctx=LocalContext.current
     val base=if(night) dark else light
     val palette=when {
         source==1 && android.os.Build.VERSION.SDK_INT>=31 ->
             if(night) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        source>=2 -> base.copy(
-            primary=Color.hsl(hue,.28f,if(night) .78f else .29f),
-            secondary=Color.hsl(hue,.20f,if(night) .66f else .47f),
-            primaryContainer=Color.hsl(hue,.26f,if(night) .23f else .86f),
-            onPrimaryContainer=Color.hsl(hue,.28f,if(night) .89f else .18f))
+        source>=2 -> {
+            val h=(hue%360+360)%360
+            val s=if(source==2).45f else saturation
+            val raw=Color.hsv(h,s,if(source==2).55f else brightness)
+            val accent=when {
+                night && raw.luminance()<.38f -> lerp(raw,Color.White,.65f)
+                !night && raw.luminance()>.16f -> lerp(raw,Color.Black,.58f)
+                else -> raw
+            }
+            fun tone(angle:Float,amount:Float,l:Float,d:Float)=Color.hsl((h+angle)%360,(s*amount).coerceAtMost(1f),if(night)d else l)
+            base.copy(primary=accent,secondary=raw,onSecondary=if(raw.luminance()>.18f)Color.Black else Color.White,
+                primaryContainer=tone(0f,.78f,.87f,.23f),onPrimaryContainer=tone(0f,.78f,.17f,.91f),
+                secondaryContainer=tone(52f,1.1f,.86f,.24f),onSecondaryContainer=tone(52f,.88f,.16f,.92f),
+                tertiaryContainer=tone(322f,.7f,.9f,.23f),onTertiaryContainer=tone(322f,.72f,.16f,.92f),
+                background=tone(0f,.44f,.973f,.092f),surfaceContainer=tone(0f,.46f,.931f,.158f),
+                surfaceContainerHigh=tone(0f,.48f,.9f,.2f),surfaceContainerLow=tone(0f,.4f,.95f,.125f),
+                surfaceVariant=tone(0f,.4f,.91f,.21f))
+        }
         else -> base
     }
     val bg by animateColorAsState(if(mode==3) Color.Black else palette.background,tween(450))

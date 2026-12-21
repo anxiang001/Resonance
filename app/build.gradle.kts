@@ -14,10 +14,13 @@ android {
         applicationId = "app.resonance"
         minSdk = 29
         targetSdk = 36
-        ndk { abiFilters += listOf("arm64-v8a","x86_64","armeabi-v7a") }
+        ndk {
+            abiFilters += if (providers.gradleProperty("arm64Only").orNull == "true")
+                listOf("arm64-v8a") else listOf("arm64-v8a","x86_64","armeabi-v7a")
+        }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static","-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") } }
-        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
-        versionName = providers.gradleProperty("versionName").orNull ?: "0.0.1"
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 7
+        versionName = providers.gradleProperty("versionName").orNull ?: "0.0.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -63,6 +66,8 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.4")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")

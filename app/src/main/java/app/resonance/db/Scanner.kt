@@ -12,6 +12,7 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -70,9 +71,64 @@ fun Context.inspect(c:Candidate,source:String,now:Long):Song? {
 object Scanner {
     val lock=Mutex()
     const val MEDIA="MediaStore"
+    // A local document tree often overlaps the system library. Use the existing
+    // MediaStore ID for its sidecar instead of creating a second playable song.
+    private suspend fun indexedMedia(context:Context,root:String):Map<String,String> {
+        if(Uri.parse(root).authority!="com.android.externalstorage.documents")return emptyMap()
+        val permission=if(android.os.Build.VERSION.SDK_INT>=33)"android.permission.READ_MEDIA_AUDIO" else "android.permission.READ_EXTERNAL_STORAGE"
+        if(context.checkSelfPermission(permission)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return emptyMap()
+        val ids=context.dao.stamps(MEDIA).mapTo(hashSetOf()){it.uri}
+        if(ids.isEmpty())return emptyMap()
+        val mapped=hashMapOf<String,String>()
+        val cols=arrayOf("_id","_display_name","relative_path","volume_name")
+        try {
+            context.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,cols,"is_music!=0",null,null)?.use {
+                while(it.moveToNext()){
+                    val volume=it.getString(3)
+                    val id=Uri.withAppendedPath(MediaStore.Audio.Media.getContentUri(volume),it.getString(0)).toString()
+                    if(id in ids)mapped[folderKey("volume:"+volume,it.getString(2).orEmpty())+it.getString(1)]=id
+                }
+            }
+        }catch(_:SecurityException){return emptyMap()}
+        return mapped
+    }
+    // Only query files visible to this application. Scoped storage can hide text
+    // files even when the corresponding audio is readable. SAF handles those trees.
+    private fun visibleLyrics(context:Context):Map<String,Pair<Uri,Long>> {
+        val index=mutableMapOf<String,Pair<Uri,Long>>()
+        val fields=arrayOf("_id","_display_name","relative_path","volume_name","date_modified")
+        try {
+            context.contentResolver.query(MediaStore.Files.getContentUri("external"),fields,
+                "_display_name LIKE ?",arrayOf("%.lrc"),null)?.use { c->
+                while(c.moveToNext()){
+                    val volume=c.getString(3)?:continue
+                    val folder=folderKey("volume:"+volume,c.getString(2).orEmpty())
+                    val stem=c.getString(1)?.substringBeforeLast('.')?.lowercase()?:continue
+                    val uri=Uri.withAppendedPath(MediaStore.Files.getContentUri(volume),c.getString(0))
+                    index[folder+stem]=uri to c.getLong(4)*1000L
+                }
+            }
+        } catch(_:Exception){ /* Not all providers expose lyric documents. */ }
+        return index
+    }
+    private fun cacheSidecar(context:Context,key:String,source:Uri,modified:Long){
+        val dst=File(context.filesDir,key)
+        if(modified>0L && dst.isFile && dst.lastModified()==modified)return
+        runCatching {
+            val text=context.readTextFile(source)
+            if(text.isBlank())return
+            val temp=File(context.filesDir,key+".tmp")
+            temp.writeText(text)
+            if(modified>0L)temp.setLastModified(modified)
+            if(!temp.renameTo(dst))temp.delete()
+        }
+    }
     suspend fun scan(context:Context,root:String,minimum:Int,excluded:String,progress:(String)->Unit)=withContext(Dispatchers.IO) {
         lock.withLock {
             val dao=context.dao
+            val options=context.options.data.first()
+            val hidden=options[hiddenKey].orEmpty()
+            val restored=options[restoredKey].orEmpty()
             val now=System.currentTimeMillis()
             val old=dao.stamps(root).associateBy { it.uri }
             val fresh=mutableListOf<Song>()
@@ -83,10 +139,17 @@ object Scanner {
                 if(fresh.isNotEmpty()) {dao.add(fresh);fresh.clear()}
                 if(same.isNotEmpty()) {dao.touch(same,now);same.clear()}
             }
+            val external=if(root==MEDIA)visibleLyrics(context) else emptyMap()
             suspend fun visit(c:Candidate) {
                 ensureActive()
                 if(excludes.any { c.folder.contains(it,true) }) return
+                if(hidden.isNotEmpty() && folderIsHidden(folderKey(originOf(root,c.uri),c.folder),hidden,restored))return
                 val id=c.uri.toString()
+                if(external.isNotEmpty()){
+                    val stem=folderKey(originOf(root,c.uri),c.folder)+c.name.substringBeforeLast('.').lowercase()
+                    external[stem]?.let{cacheSidecar(context,cacheKey(id)+".lrc",it.first,it.second)}
+                    external[stem+".zh"]?.let{cacheSidecar(context,cacheKey(id)+".zh.lrc",it.first,it.second)}
+                }
                 val before=old[id]
                 count++
                 if(count%15==1) progress("正在扫描 · $count")
@@ -116,12 +179,15 @@ object Scanner {
             } else {
                 val tree=DocumentFile.fromTreeUri(context,Uri.parse(root))?:error("授权目录不可用")
                 check(tree.canRead()) { "请重新授权文件夹" }
+                val indexed=indexedMedia(context,root)
                 val seen=hashSetOf<Uri>()
                 suspend fun walk(dir:DocumentFile,path:String) {
-                    if(!seen.add(dir.uri)) return
+                    val folder=folderKey(root,path)
+                    if(!seen.add(dir.uri) || (folderIsHidden(folder,hidden,restored) && restored.none{it.startsWith(folder)})) return
                     if(!dir.canRead()) {complete=false;return}
                     val children=dir.listFiles()
-                    val sidecars=children.filter { it.name?.substringAfterLast('.')?.lowercase() in setOf("lrc","srt","ttml","txt") }
+                    val sidecars=children.filter { it.name?.substringAfterLast('.')?.lowercase() in setOf("lrc","srt","ttml","txt","yrc","qrc") }
+                        .sortedBy { it.name?.substringAfterLast('.')?.lowercase()!="lrc" }.reversed()
                         .associateBy {it.name?.substringBeforeLast('.')?.lowercase()}
                     for(file in children) {
                         val name=file.name?:continue
@@ -129,12 +195,19 @@ object Scanner {
                         if(file.isDirectory) { walk(file,"$path$name/");continue }
                         if(file.type?.startsWith("audio/")!=true && name.substringAfterLast('.').lowercase() !in
                             setOf("mp3","aac","mp4","m4a","wav","flac","ape","alac","ogg","opus","mka","wma","aiff","wv","tta","amr","ac3")) continue
-                        visit(Candidate(file.uri,name,path,file.lastModified()/1000,file.lastModified(),file.length()))
-                        val lyric=sidecars[name.substringBeforeLast('.').lowercase()]?:continue
-                        val dst=File(context.filesDir,cacheKey(file.uri.toString())+".lrc")
-                        if(!dst.exists() || dst.lastModified()<lyric.lastModified()) runCatching {
-                            dst.writeText(context.readTextFile(lyric.uri))
+                        val canonical=indexed[folder+name]
+                        if(canonical==null)visit(Candidate(file.uri,name,path,file.lastModified()/1000,file.lastModified(),file.length()))
+                        else count++
+                        val stem=name.substringBeforeLast('.').lowercase()
+                        val key=cacheKey(canonical?:file.uri.toString())
+                        fun cacheLyrics(lyric:DocumentFile?,suffix:String){
+                            if(lyric==null)return
+                            cacheSidecar(context,key+suffix,lyric.uri,lyric.lastModified())
                         }
+                        cacheLyrics(sidecars[stem]?:sidecars["$stem.en"],".lrc")
+                        val zh=listOf(".zh",".zh-cn",".zh-hans",".cn",".translation",".t","_zh","_trans",".中文")
+                            .firstNotNullOfOrNull{sidecars[stem+it]}
+                        cacheLyrics(zh,".zh.lrc")
                     }
                 }
                 walk(tree,tree.name.orEmpty()+"/")
@@ -157,6 +230,19 @@ fun Context.readTextFile(uri:Uri):String {
         }
         output.toByteArray()
     }?:error("无法读取文件")
+    if(bytes.size>=2 && (bytes[0]==0xff.toByte() && bytes[1]==0xfe.toByte() || bytes[0]==0xfe.toByte() && bytes[1]==0xff.toByte())) return bytes.toString(Charsets.UTF_16)
     val utf=bytes.toString(Charsets.UTF_8)
     return if('\uFFFD' in utf) bytes.toString(charset("GB18030")) else utf
+}
+
+fun Context.lyricSource(id:String,custom:String?,embedded:String?):String {
+    val file=File(filesDir,cacheKey(id)+".lrc")
+    val adjacent=runCatching { if(file.isFile)file.readText() else "" }.getOrDefault("")
+    return preferredLyrics(listOf(custom.orEmpty(),adjacent,embedded.orEmpty()).distinct())
+}
+fun Context.lyricLines(id:String,custom:String?,embedded:String?):List<Line> {
+    val original=Lyrics.parse(lyricSource(id,custom,embedded))
+    val sidecar=File(filesDir,cacheKey(id)+".zh.lrc")
+    val zh=runCatching{if(sidecar.isFile)Lyrics.parse(sidecar.readText()) else emptyList()}.getOrDefault(emptyList())
+    return withTranslation(original,zh)
 }

@@ -35,8 +35,6 @@ import kotlin.math.*
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
@@ -49,7 +47,9 @@ import java.io.File
     fun close(){vm.sheet=null}
     ModalBottomSheet(onDismissRequest={close()},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
         containerColor=colors.surface,contentWindowInsets={ WindowInsets.safeDrawing }) {
-        if(which==Sheet.QUEUE) {
+        if(which==Sheet.ADD_SONGS) {
+            vm.browse.group?.let { PickSongs(vm,it) }
+        } else if(which==Sheet.QUEUE) {
             Heading("播放队列 · ${vm.queue.size}")
             val state=rememberLazyListState(vm.index.coerceAtLeast(0))
             LazyColumn(state=state) {
@@ -73,17 +73,17 @@ import java.io.File
                 Sheet.BACKUP->BackupPanel(vm,prefs)
                 Sheet.MANAGE->{
                     Heading("音乐库管理")
-                    Option(Icons.Rounded.Refresh,"扫描设备音乐","仅查询系统音乐媒体库"){close();scan()}
+                    Option(Icons.Rounded.Refresh,"重新扫描","重新加入先前移除的文件夹，保留时长和路径过滤"){close();scan()}
                     Option(Icons.Outlined.Folder,"添加文件夹","同时读取同名 LRC、TTML、SRT 和 TXT"){close();folder()}
                     val roots by remember {vm.dao.roots()}.collectAsStateWithLifecycle(emptyList())
                     roots.forEach { root->
                         Row(verticalAlignment=Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)){Option(Icons.Outlined.FolderOpen,root.label,"点按重新扫描"){vm.scan(root.path);close()}}
-                            Key(Icons.Outlined.LinkOff,"取消目录授权"){vm.run {
-                                vm.dao.forget(root.path);vm.dao.prune(root.path,-1)
-                                ctx.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(root.path),Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }}
+                            Box(Modifier.weight(1f)){Option(Icons.Outlined.FolderOpen,root.label,"点按重新扫描此目录"){vm.scan(root.path);close()}}
+                            Key(Icons.Outlined.LinkOff,"移除文件夹"){vm.showFolder(FolderTarget(root.path,root.label+"/"))}
                         }
+                    }
+                    prefs[hiddenKey].orEmpty().sorted().forEach { path->
+                        Option(Icons.Rounded.Restore,"恢复已移除的文件夹",path.substringAfter('|')){vm.unhide(path)}
                     }
                     var excluded by remember { mutableStateOf(prefs[excludeKey].orEmpty()) }
                     Field("排除含以下文字的路径，用 ; 分隔",excluded){excluded=it}
@@ -92,8 +92,7 @@ import java.io.File
                     Choices(listOf("全部","15 秒","30 秒","60 秒"),listOf(0,15,30,60).indexOf(min)){vm.set(minimumKey,listOf(0,15,30,60)[it])}
                     Submit("保存并重新扫描") { vm.run {
                         vm.set(excludeKey,excluded).join()
-                        if(vm.allowed())vm.scan(Scanner.MEDIA)
-                        roots.forEach { vm.scan(it.path) }
+                        vm.rescanAll()
                         close()
                     } }
                     Option(Icons.Outlined.Security,"系统应用权限"){ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+ctx.packageName)))}
@@ -104,7 +103,6 @@ import java.io.File
                     Option(Icons.AutoMirrored.Rounded.QueueMusic,"下一首播放"){vm.player?.addMediaItem((vm.index+1).coerceAtMost(vm.queue.size),s.item());close()}
                     Option(Icons.Outlined.FavoriteBorder,"收藏或取消收藏"){vm.favorite(s);close()}
                     Option(Icons.Outlined.Edit,"修改歌曲信息"){vm.sheet=Sheet.EDIT}
-                    Option(Icons.Outlined.Lyrics,"导入或编辑歌词"){vm.sheet=Sheet.WORDS}
                     Option(Icons.Outlined.Info,"音频信息"){vm.sheet=Sheet.QUALITY}
                     Option(Icons.Rounded.GraphicEq,"均衡器与 DSP"){vm.sheet=Sheet.EQUALIZER}
                     Option(Icons.Outlined.Timer,"倍速与定时停止"){vm.sheet=Sheet.PLAYBACK}
@@ -117,15 +115,8 @@ import java.io.File
                     val lists by remember {vm.dao.lists()}.collectAsStateWithLifecycle(emptyList())
                     lists.forEach { Option(Icons.Rounded.MusicNote,it.name) { vm.run {vm.dao.link(Entry(it.name,s.uri));close()} } }
                 }
-                Sheet.NEW_LIST->{
-                    var name by remember { mutableStateOf("") }
-                    Field("歌单名称",name){name=it}
-                    Submit("保存"){ if(name.isNotBlank()) vm.run {
-                        vm.dao.create(Playlist(name.trim()))
-                        if(s!=null) vm.dao.link(Entry(name.trim(),s.uri))
-                        close()
-                    } }
-                }
+                Sheet.NEW_LIST,Sheet.EDIT_LIST->PlaylistEditor(vm,which==Sheet.EDIT_LIST,s)
+                Sheet.FOLDER->FolderActions(vm)
                 Sheet.DELETE->{
                     Heading("删除歌单？")
                     Empty("原始音乐文件会保留。")
@@ -187,13 +178,13 @@ import java.io.File
                         ctx.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
                     }
                 }
-                Sheet.WORDS->Words(vm,s,prefs)
+                Sheet.WORDS->Words(vm,prefs)
                 Sheet.LOOK->{
                     Heading("明暗模式")
                     Choices(listOf("系统","浅色","深色","纯黑"),prefs[themeKey]?:1){vm.set(themeKey,it)}
                     Heading("主题颜色")
                     Choices(listOf("共鸣","系统","封面","自定"),prefs[sourceKey]?:0){vm.set(sourceKey,it)}
-                    if(prefs[sourceKey]==3) Slider(prefs[hueKey]?:104f,{ vm.set(hueKey,it) },Modifier.padding(horizontal=24.dp),valueRange=0f..359f)
+                    PalettePicker(vm,prefs)
                     Toggle("播放页独立跟随封面",prefs[albumKey]==true){vm.set(albumKey,it)}
                     Toggle("歌词页跟随封面",prefs[lyricsKey]!=false){vm.set(lyricsKey,it)}
                 }
@@ -243,32 +234,13 @@ import java.io.File
         Switch(value,set)
     }
 }
-@Composable private fun Words(vm:Studio,s:Song?,prefs:Preferences) {
-    Heading("歌词字号")
-    Choices(listOf("28","34","38","42","48"),listOf(28,34,38,42,48).indexOf(prefs[fontKey]?:48)){
-        vm.set(fontKey,listOf(28,34,38,42,48)[it])
-    }
+@Composable private fun Words(vm:Studio,prefs:Preferences) {
+    var size by remember(prefs[fontKey]) {mutableFloatStateOf(lyricFontSize(prefs[fontKey]).toFloat())}
+    Heading("歌词字号 · "+size.roundToInt())
+    Slider(size,{size=it},Modifier.padding(horizontal=24.dp),valueRange=lyricSizeRange,
+        onValueChangeFinished={vm.set(fontKey,size.roundToInt())})
+    Label("听见每一刻",size.roundToInt(),FontWeight.Bold,modifier=Modifier.padding(horizontal=20.dp),lines=2)
+    Heading(tr("歌词对齐","Lyric alignment"))
+    Choices(LyricAlignment.entries.map { tr(it.zh,it.en) },LyricAlignment.from(prefs[lyricAlignKey]).ordinal){vm.set(lyricAlignKey,it)}
     Toggle("封面氛围背景",prefs[lyricsKey]!=false){vm.set(lyricsKey,it)}
-    if(s==null) return
-    var text by remember {mutableStateOf("")}
-    var offset by remember {mutableStateOf("0")}
-    val state by remember(s.uri) { vm.dao.stats(s.uri) }.collectAsStateWithLifecycle(null)
-    LaunchedEffect(state?.lyrics,state?.offset) {
-        offset=(state?.offset?:0).toString()
-        text=state?.lyrics?:withContext(Dispatchers.IO) { File(vm.ctx.filesDir,cacheKey(s.uri)+".lrc").takeIf {it.isFile}?.readText().orEmpty() }
-    }
-    val load=rememberLauncherForActivityResult(OpenDocument()) {uri->
-        if(uri!=null) vm.run { text=withContext(Dispatchers.IO){vm.ctx.readTextFile(uri)} }
-    }
-    Option(Icons.Outlined.FileOpen,"从文件导入","LRC、增强 LRC、SRT、TTML、TXT") {load.launch(arrayOf("*/*"))}
-    Option(Icons.Rounded.Language,"匹配 LRCLIB 歌词","点按会发送歌名、歌手、专辑和时长。请核对后保存") {
-        vm.run {text=LrcLib.find(vm.ctx,s)}
-    }
-    Field("歌词内容",text,true){text=it}
-    Field("整体延后（毫秒，负数提前）",offset){offset=it}
-    Submit("保存歌词"){vm.run {
-        require(text.toByteArray().size<900000) {"歌词过长"}
-        vm.dao.ensure(Stats(s.uri));vm.dao.setLyrics(s.uri,text,offset.toLongOrNull()?:0L)
-        vm.sheet=null
-    }}
 }

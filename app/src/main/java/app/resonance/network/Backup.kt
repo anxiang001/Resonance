@@ -18,7 +18,7 @@ object Archive {
     private val http=OkHttpClient.Builder().followRedirects(false).build()
     private const val LIMIT=16*1024*1024
     private val magic="RES1".toByteArray()
-    private val keys=listOf(themeKey,sourceKey,fontKey)
+    private val keys=listOf(themeKey,sourceKey,fontKey,lyricAlignKey)
     fun crypt(data:ByteArray,pass:String,encrypt:Boolean):ByteArray {
         require(pass.length>=12) {"口令至少 12 个字符"}
         require(data.size<=LIMIT) {"备份超过 16 MB"}
@@ -63,6 +63,7 @@ object Archive {
     private suspend fun build(c:Context):ByteArray {
         val p=c.options.data.first()
         val data=JSONObject().put("version",1).put("eq",p[eqKey]).put("hue",p[hueKey]?.toDouble())
+            .put("saturation",p[saturationKey]?.toDouble()).put("brightness",p[brightnessKey]?.toDouble())
             .put("presets",JSONArray(p[presetKey].orEmpty().toList()))
         keys.forEach {data.put(it.name,p[it])}
         val memberships=c.dao.entries().groupBy {it.uri}
@@ -112,6 +113,8 @@ object Archive {
         c.options.edit { p->
             keys.forEach {if(data.has(it.name)) p[it]=data.getInt(it.name)}
             if(data.has("eq")) p[eqKey]=Eq.decode(data.getString("eq")).encode()
+            if(data.has("saturation"))p[saturationKey]=data.getDouble("saturation").toFloat().coerceIn(0f,1f)
+            if(data.has("brightness"))p[brightnessKey]=data.getDouble("brightness").toFloat().coerceIn(0f,1f)
             if(data.has("hue")) p[hueKey]=data.getDouble("hue").toFloat().coerceIn(0f,359f)
             p[presetKey]=p[presetKey].orEmpty()+data.getJSONArray("presets").strings()
         }

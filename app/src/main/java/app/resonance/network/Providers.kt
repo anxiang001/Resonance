@@ -73,14 +73,3 @@ object CoverArchive {
         ctx.cacheCover(id,CatalogWeb.get(ctx,uri,6000000)).also { require(it.isNotBlank()) {"封面不可用"} }
     }
 }
-object LrcLib {
-    suspend fun find(ctx:Context,s:Song):String {
-        val url="https://lrclib.net/api/get".toHttpUrl().newBuilder().addQueryParameter("track_name",s.title)
-            .addQueryParameter("artist_name",s.artist).addQueryParameter("album_name",s.album)
-            .addQueryParameter("duration",(s.duration/1000).toString()).build()
-        val hit=JSONObject(String(CatalogWeb.get(ctx,url)))
-        return listOf("syncedLyrics","plainLyrics").firstNotNullOfOrNull {
-            if(hit.isNull(it)) null else hit.optString(it).takeIf(String::isNotBlank)
-        }?:error("没有可用歌词")
-    }
-}

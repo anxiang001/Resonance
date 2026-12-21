@@ -22,6 +22,7 @@ fun Song.item():MediaItem {
 }
 
 object AudioState {
+    val embeddedText=MutableStateFlow<Pair<String,String>?>(null)
     val output=MutableStateFlow("未知")
     val decoder=MutableStateFlow("未知")
     val sleepAt=MutableStateFlow(0L)
@@ -49,6 +50,7 @@ class PlaybackService:MediaSessionService(),Player.Listener {
         Dsp.config=if(eq.enabled || adjust!=0f) value.copy(pre=(value.pre+adjust).coerceIn(-24f,18f)).floats() else FloatArray(0)
     }
     override fun onMediaItemTransition(mediaItem:MediaItem?,reason:Int) {
+        AudioState.embeddedText.value=null
         gain=null
         applyAudio()
     }
@@ -59,7 +61,9 @@ class PlaybackService:MediaSessionService(),Player.Listener {
         applyAudio()
         scope.launch {
             embedded.gain?.let { dao.replay(id,it) }
-            embedded.lyrics?.let { text->
+            val text=withContext(Dispatchers.Default){preferredLyrics(embedded.lyrics)}
+            if(text.isNotBlank()) {
+                if(player.currentMediaItem?.mediaId==id)AudioState.embeddedText.value=id to text
                 if(!withContext(Dispatchers.IO){File(filesDir,cacheKey(id)+".lrc").exists()}) {
                     dao.ensure(Stats(id));dao.fillLyrics(id,text)
                 }
@@ -75,6 +79,7 @@ class PlaybackService:MediaSessionService(),Player.Listener {
             .setAudioAttributes(AudioAttributes.DEFAULT,true)
             .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL)
             .setSeekBackIncrementMs(10000).setSeekForwardIncrementMs(10000).build()
+        player.repeatMode=Player.REPEAT_MODE_ALL
         player.addListener(this)
         player.addAnalyticsListener(object:AnalyticsListener {
             override fun onAudioTrackInitialized(eventTime:AnalyticsListener.EventTime,audioTrackConfig:AudioSink.AudioTrackConfig) {
@@ -99,7 +104,7 @@ class PlaybackService:MediaSessionService(),Player.Listener {
             if(player.mediaItemCount==0 && songs.isNotEmpty()) {
                 val idx=songs.indexOfFirst {it.uri==saved[currentKey]}.coerceAtLeast(0)
                 player.setMediaItems(songs.map { it.item() },idx,(saved[positionKey]?:0L).coerceIn(0,songs[idx].duration))
-                player.repeatMode=saved[repeatKey]?:0
+                player.repeatMode=if(saved[repeatKey]==Player.REPEAT_MODE_ONE && saved[shuffleKey]!=true) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_ALL
                 player.shuffleModeEnabled=saved[shuffleKey]?:false
             }
         }

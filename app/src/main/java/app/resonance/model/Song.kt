@@ -19,6 +19,17 @@ data class Song(
         else -> codec.substringAfter('/').uppercase()
     }
 }
+private val lyricSizes=10..60
+internal val lyricSizeRange=lyricSizes.first.toFloat()..lyricSizes.last.toFloat()
+internal fun lyricFontSize(saved:Int?)=(saved?:36).coerceIn(lyricSizes)
+
+enum class LyricAlignment(val zh:String,val en:String,val anchor:Float) {
+    LEFT("靠左","Left",0f), CENTER("居中","Center",.5f), RIGHT("靠右","Right",1f);
+    companion object {
+        fun from(saved:Int?)=entries.getOrNull(saved?:0)?:LEFT
+    }
+}
+
 data class Word(val time:Long,val start:Int)
 data class Line(val time:Long,val text:String,val translation:String="",val words:List<Word> = emptyList(),val end:Long?=null)
 data class Transport(
@@ -26,7 +37,7 @@ data class Transport(
     val index:Int,val count:Int,val route:String,val volume:Int,
     val position:()->Long,val seek:(Long)->Unit,val action:(Action)->Unit
 )
-enum class Action { BACK, FAVORITE, MORE, ZOOM, INFO, PREV, REWIND, PLAY, FORWARD, NEXT, SHUFFLE, LYRICS, REPEAT, OUTPUT, QUEUE, LYRIC_OPTIONS, EQ }
+enum class Action { BACK, FAVORITE, MORE, ZOOM, INFO, PREV, REWIND, PLAY, FORWARD, NEXT, MODE, LYRICS, OUTPUT, QUEUE, EQ }
 fun clock(ms:Long):String {
     val seconds=ms.coerceAtLeast(0)/1000
     return (seconds/60).toString().padStart(2,'0')+":"+(seconds%60).toString().padStart(2,'0')
@@ -39,3 +50,12 @@ fun activeIndex(lines:List<Line>,ms:Long):Int {
     }
     return lo-1
 }
+
+enum class PlayMode(val title:String,val english:String,val repeat:Int,val random:Boolean=false) {
+    RANDOM("随机","Shuffle",2,true), SINGLE("单曲","One",1), LOOP("循环","Repeat",2);
+    fun next()=entries[(ordinal+1)%entries.size]
+    companion object {
+        fun from(shuffle:Boolean,repeat:Int)=when { shuffle->RANDOM;repeat==1->SINGLE;else->LOOP }
+    }
+}
+val Transport.playMode get()=PlayMode.from(shuffle,repeat)
